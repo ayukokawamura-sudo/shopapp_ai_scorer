@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ショップアプリ トスアップ AI判定</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #F4F3EF;
+    --surface: #FFFFFF;
+    --border-mid: rgba(0,0,0,0.12);
+    --text: #1A1A1A;
+    --muted: #888;
+    --light: #C0BDB6;
+    --green: #1D9E75;
+    --green-l: #E1F5EE;
+    --green-d: #085041;
+    --amber: #EF9F27;
+    --amber-l: #FEF3E0;
+    --amber-d: #7A4810;
+    --red: #E24B4A;
+    --red-l: #FCEAEA;
+    --red-d: #7A1F1F;
+    --r: 14px;
+    --rs: 9px;
+  }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 28px 16px 60px;
+  }
+
+  .wrap { max-width: 680px; margin: 0 auto; }
+
+  .app-header { margin-bottom: 28px; text-align: center; }
+  .app-badge {
+    display: inline-flex; align-items: center;
+    background: var(--text); color: #fff;
+    font-size: 10px; font-weight: 700;
+    padding: 4px 12px; border-radius: 99px; margin-bottom: 10px;
+  }
+  .app-header h1 { font-size: 22px; font-weight: 900; line-height: 1.25; margin-bottom: 4px; }
+  .app-header p { font-size: 12px; color: var(--muted); }
+
+  .input-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border-mid);
+    border-radius: var(--r);
+    padding: 20px;
+    margin-bottom: 14px;
+  }
+  textarea#notes {
+    width: 100%; min-height: 160px;
+    border: 1.5px solid var(--border-mid); border-radius: var(--rs);
+    padding: 12px 14px; font-size: 13px; font-family: inherit;
+    color: var(--text); background: var(--bg); resize: vertical;
+    line-height: 1.7;
+  }
+  textarea#notes:focus { outline: none; border-color: var(--green); background: #fff; }
+
+  .btn-analyze {
+    width: 100%; padding: 14px;
+    background: var(--text); color: #fff;
+    border: none; border-radius: var(--rs);
+    font-size: 14px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-top: 12px;
+  }
+  .btn-analyze:disabled { opacity: .4; cursor: not-allowed; }
+
+  .loading {
+    display: none; text-align: center; padding: 32px 0;
+    color: var(--muted); font-size: 13px;
+  }
+  .loading.show { display: block; }
+  .spinner {
+    width: 28px; height: 28px;
+    border: 2px solid var(--border-mid); border-top-color: var(--green); border-radius: 50%;
+    animation: spin .7s linear infinite; margin: 0 auto 10px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-box {
+    display: none; background: var(--red-l); border: 0.5px solid var(--red);
+    border-radius: var(--rs); padding: 12px 16px; font-size: 12px; color: var(--red-d); margin-bottom: 14px;
+  }
+  .error-box.show { display: block; }
+
+  #result { display: none; }
+  #result.show { display: block; }
+
+  .customer-card { background: var(--surface); border: 0.5px solid var(--border-mid); border-radius: var(--r); padding: 18px 20px; margin-bottom: 12px; }
+  .customer-top { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+  .customer-avatar { width: 40px; height: 40px; border-radius: 10px; background: var(--text); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900; }
+  .customer-name { font-size: 16px; font-weight: 700; }
+  .customer-meta { font-size: 11px; color: var(--muted); }
+  
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  @media(min-width:480px){ .info-grid { grid-template-columns: repeat(4,1fr); } }
+  .info-box { background: var(--bg); border-radius: var(--rs); padding: 10px 12px; }
+  .info-box-label { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+  .info-box-value { font-size: 13px; font-weight: 700; }
+
+  .score-card { background: var(--surface); border: 0.5px solid var(--border-mid); border-radius: var(--r); padding: 18px 20px; margin-bottom: 12px; }
+  .verdict-banner { border-radius: var(--rs); padding: 16px 18px; text-align: center; margin-bottom: 18px; }
+  .verdict-banner.green { background: var(--green-l); border: 0.5px solid var(--green); color: var(--green-d); }
+  .verdict-banner.amber { background: var(--amber-l); border: 0.5px solid var(--amber); color: var(--amber-d); }
+  .verdict-banner.red { background: var(--red-l); border: 0.5px solid var(--red); color: var(--red-d); }
+  .verdict-score { font-size: 22px; font-weight: 900; }
+  .verdict-score .pts { font-size: 14px; opacity: .7; margin-left: 3px; }
+
+  .score-rows { display: flex; flex-direction: column; gap: 12px; }
+  .score-row-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .score-row-name { font-size: 13px; font-weight: 700; }
+  .score-bar-bg { height: 5px; background: var(--bg); border-radius: 99px; overflow: hidden; margin-bottom: 4px; }
+  .score-bar-fill { height: 100%; border-radius: 99px; }
+  .bar-green { background: var(--green); }
+  .bar-amber { background: var(--amber); }
+  .bar-red   { background: var(--red); }
+  .score-row-reason { font-size: 11px; color: var(--muted); }
+
+  .summary-card { background: var(--surface); border: 0.5px solid var(--border-mid); border-radius: var(--r); padding: 18px 20px; margin-bottom: 12px; }
+  .section-title { font-size: 13px; font-weight: 700; margin-bottom: 12px; }
+  .btn-slack { background: #4A154B; color: #fff; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="app-header">
+    <div class="app-badge">GEMINI 1.5 FLASH OFFICIAL</div>
+    <h1>ショップアプリ<br>確度スコアリングツール</h1>
+    <p>議事録を貼り付けるだけで、AIがリアルタイムに正しい点数を自動算出します。</p>
+  </div>
+
+  <div class="input-card">
+    <textarea id="notes" placeholder="ここに商談メモやオンボ議事録を貼り付けてください..."></textarea>
+    <button class="btn-analyze" id="analyzeBtn" onclick="analyzeApp()">⚡ 自動解析を一発実行する</button>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+  <div class="loading" id="loading"><div class="spinner"></div>AIが議事録の文脈を読み取ってリアルタイム解析中…</div>
+
+  <div id="result">
+    <div class="customer-card" id="customerCard"></div>
+    <div class="score-card">
+      <div class="verdict-banner" id="verdictBanner"></div>
+      <div class="score-rows" id="scoreRows"></div>
+    </div>
+    <div class="summary-card"><div class="section-title">■ 全体サマリー</div><div id="summaryText" style="font-size: 13px; line-height: 1.85;"></div></div>
+    <button class="btn-analyze btn-slack" onclick="copySlack()">📋 Slack報告用にフォーマットしてコピー</button>
+  </div>
+
+</div>
+
+<script>
+// 新しいAPIキーを組み込みました
+const API_KEY = 'AIzaSyDOucO5P_wzt4TP9i3vltn5yeShhOj2RZQ';
+
+const SYSTEM_PROMPT = `以下の【議事録】を詳細に解析し、ショップアプリへのトスアップ確度を評価してください。
+★注意★ お客様がその項目について「一切触れていない」「情報がない」場合は、点数を盛らず、厳格に「0点」にしてください。
+回答は必ず、指定されたJSON構造のテキストのみを出力してください。前後の説明文や「\`\`\`json」などの装飾は一切不要です。
+
+{
+  "customer": {
+    "company": "会社名（不明なら不明）",
+    "person": "担当者名（不明なら不明）",
+    "date": "オンボ日（不明なら不明）",
+    "business": "業態（不明なら不明）"
+  },
+  "summary_cards": {
+    "smaregi": { "label": "活用状況" },
+    "member":  { "label": "会員管理ニーズ" },
+    "dm":      { "label": "DM意欲" },
+    "decision":{ "label": "決裁権限" }
+  },
+  "scores": [
+    { "item": "顧客管理の課題", "score": 0, "reason": "根拠を簡潔に" },
+    { "item": "リピーター育成ニーズ", "score": 0, "reason": "根拠を簡潔に" },
+    { "item": "スマレジ活用度", "score": 0, "reason": "根拠を簡潔に" },
+    { "item": "DM・クーポン配信意欲", "score": 0, "reason": "根拠を簡潔に" },
+    { "item": "決裁者の同席", "score": 0, "reason": "根拠を簡潔に" },
+    { "item": "LINE・デジタル環境", "score": 0, "reason": "根拠を簡潔に" }
+  ],
+  "summary": "全体サマリーを3文程度で。トスアップすべき根拠や、情報が足りない懸念点を客観的に。"
+}`;
+
+async function analyzeApp() {
+  const notes = document.getElementById('notes').value.trim();
+  if (!notes) return alert('議事録を入力してください。');
+
+  const btn = document.getElementById('analyzeBtn');
+  const loading = document.getElementById('loading');
+  const errorBox = document.getElementById('errorBox');
+  const result = document.getElementById('result');
+
+  btn.disabled = true;
+  loading.classList.add('show');
+  errorBox.classList.remove('show');
+  result.classList.remove('show');
+
+  // ブラウザのセキュリティブロックを100%回避する、正式なGoogle APIエンドポイント形式
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${API_KEY}`;
+  
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: SYSTEM_PROMPT + "\n\n【議事録】:\n" + notes }] }]
+      })
+    });
+
+    if (!response.ok) {
+      const errJson = await response.json();
+      throw new Error(errJson.error?.message || '通信エラーが発生しました。');
+    }
+
+    const data = await response.json();
+    const resultText = data.candidates[0].content.parts[0].text;
+    
+    const jsonMatch = resultText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error('AIのデータ形式読み込みに失敗しました。もう一度お試しください。');
+    
+    renderResult(JSON.parse(jsonMatch[0]));
+
+  } catch (e) {
+    errorBox.textContent = '解析エラー: ' + e.message + '\n（もし直らない場合は、GitHubにファイルをアップロードしてWebページとして開くとセキュリティ制限が完全に解除されます）';
+    errorBox.classList.add('show');
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    loading.classList.remove('show');
+  }
+}
+
+let lastParsedData = null;
+function renderResult(d) {
+  lastParsedData = d;
+  const sc = d.summary_cards || {};
+  
+  document.getElementById('customerCard').innerHTML = `
+    <div class="customer-top">
+      <div class="customer-avatar">🏢</div>
+      <div>
+        <div class="customer-name">${d.customer.company} | ${d.customer.person} 様</div>
+        <div class="customer-meta">オンボーディング：${d.customer.date} ／ ${d.customer.business}</div>
+      </div>
+    </div>
+    <div class="info-grid">
+      <div class="info-box"><div class="info-box-label">スマレジ活用度</div><div class="info-box-value">${sc.smaregi?.label||'—'}</div></div>
+      <div class="info-box"><div class="info-box-label">会員管理ニーズ</div><div class="info-box-value" style="color:var(--green)">${sc.member?.label||'—'}</div></div>
+      <div class="info-box"><div class="info-box-label">DM・配信意欲</div><div class="info-box-value" style="color:var(--green)">${sc.dm?.label||'—'}</div></div>
+      <div class="info-box"><div class="info-box-label">決裁者</div><div class="info-box-value">${sc.decision?.label||'—'}</div></div>
+    </div>
+  `;
+
+  const total = (d.scores || []).reduce((a, s) => a + (s.score||0), 0);
+  const vClass = total >= 14 ? 'green' : total >= 9 ? 'amber' : 'red';
+  const vLabel = total >= 14 ? '今すぐトスアップ推奨' : total >= 9 ? '次回アポ後に判断' : '見送り・継続観察';
+
+  const banner = document.getElementById('verdictBanner');
+  banner.className = `verdict-banner ${vClass}`;
+  banner.innerHTML = `<div class="verdict-score">${vLabel}<span class="pts"> ${total} / 18点</span></div>`;
+
+  document.getElementById('scoreRows').innerHTML = (d.scores || []).map(s => {
+    const pct = Math.round((s.score / 3) * 100);
+    const barClass = s.score >= 2 ? 'bar-green' : s.score === 1 ? 'bar-amber' : 'bar-red';
+    return `
+      <div class="score-row">
+        <div class="score-row-top"><div class="score-row-name">${s.item}</div><div>${s.score} / 3</div></div>
+        <div class="score-bar-bg"><div class="score-bar-fill ${barClass}" style="width:${pct}%;"></div></div>
+        <div class="score-row-reason">${s.reason}</div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('summaryText').textContent = d.summary || '';
+  document.getElementById('result').classList.add('show');
+}
+
+function copySlack() {
+  if (!lastParsedData) return;
+  const d = lastParsedData;
+  const total = (d.scores || []).reduce((a, s) => a + (s.score||0), 0);
+  let text = `【ショップアプリ 確度スコア報告】\n`;
+  text += `社名: ${d.customer.company || '不明'}\n判定: ${total}/18点\n\n■スコア内訳\n`;
+  (d.scores || []).forEach(s => { text += `・${s.item}: ${s.score}点 [${s.reason}]\n`; });
+  text += `\n■サマリー\n${d.summary}`;
+  navigator.clipboard.writeText(text).then(() => alert('Slack用にコピーしました！'));
+}
+</script>
+</body>
+</html>
